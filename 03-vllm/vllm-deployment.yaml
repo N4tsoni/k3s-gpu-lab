@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  labels:
+    app: vllm
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate            # 1 seul GPU -> pas de rolling (sinon 2 pods se battent pour la carte)
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+    spec:
+      runtimeClassName: nvidia
+      containers:
+      - name: vllm
+        image: vllm/vllm-openai:latest
+        # Modèle PUBLIC et minuscule par défaut -> tourne partout, sans token HF.
+        # Pour un gros modèle (gated), voir README (Secret HF + args quantization).
+        args:
+          - "--model=Qwen/Qwen2.5-0.5B-Instruct"
+          - "--max-model-len=8192"
+          - "--gpu-memory-utilization=0.30"
+        ports:
+        - containerPort: 8000
+        resources:
+          limits:
+            nvidia.com/gpu: 1
+        readinessProbe:
+          httpGet: { path: /health, port: 8000 }
+          initialDelaySeconds: 20
+          periodSeconds: 10
+          failureThreshold: 60      # laisse le temps au modèle de charger
+        volumeMounts:
+        - name: hf-cache
+          mountPath: /root/.cache/huggingface
+        - name: dshm
+          mountPath: /dev/shm
+      volumes:
+      - name: hf-cache
+        emptyDir: {}               # cache éphémère (mets un PVC pour persister les poids)
+      - name: dshm
+        emptyDir:
+          medium: Memory
+          sizeLimit: 2Gi

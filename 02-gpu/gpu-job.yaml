@@ -1,0 +1,29 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gpu-burn-mini
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      runtimeClassName: nvidia
+      restartPolicy: Never
+      containers:
+      - name: cuda
+        image: nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04
+        # Petit "calcul" GPU : boucle nvidia-smi + interroge la VRAM/temp pendant ~20s.
+        # (Remplaçable par une vraie image CUDA-sample vectoradd si tu veux du calcul réel.)
+        command: ["bash","-c"]
+        args:
+          - |
+            echo "== GPU visible dans le Job =="
+            nvidia-smi -L
+            for i in $(seq 1 4); do
+              nvidia-smi --query-gpu=index,name,memory.used,temperature.gpu,utilization.gpu \
+                         --format=csv,noheader
+              sleep 5
+            done
+            echo "Job GPU terminé."
+        resources:
+          limits:
+            nvidia.com/gpu: 1

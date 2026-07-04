@@ -1,0 +1,8 @@
+# kubeconfig contient des certificats/clés client -> jamais dans git
+.kube/
+# binaire kubectl téléchargé
+bin/
+# config locale (IP du node, user SSH)
+.env
+# divers
+*.log
